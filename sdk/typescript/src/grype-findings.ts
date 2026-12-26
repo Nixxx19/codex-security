@@ -226,7 +226,7 @@ function parseSource(source: unknown) {
       const unrooted = unroot(access);
       if (namesArchive(unrooted, resolved)) access = unrooted;
     }
-    const suffixOf = archivePaths(raw, access, java);
+    const suffixOf = archivePaths(raw, access, java, windowsNames);
     // A symlink's declared name can itself contain a literal "!/".
     function targetMember(value: string) {
       if (!declaredFile) return;
@@ -273,7 +273,8 @@ function parseSource(source: unknown) {
     // location. A leading slash on accessPath can be scan-relative.
     const candidate = access
       ? file.replace(/^\//u, "")
-      : !resolved && full !== fullName
+      : full !== fullName &&
+          !(resolved && namesArchive(fullName, "/" + resolved))
         ? file
         : "";
     // A colon at the root can introduce a URI or SCP address instead of a Java member.
@@ -544,11 +545,17 @@ function parseMatch(value: unknown, source: Source) {
 }
 
 // A Syft name can include the checkout, a drive, or a symlink alias.
-function archivePaths(raw: string, access: string, java: boolean) {
+function archivePaths(
+  raw: string,
+  access: string,
+  java: boolean,
+  windows: boolean,
+) {
   const nameOf = (path: string) =>
-    "/" + path.replace(/^(?:\.?\/)?(?:[a-z]:\/?)?/iu, "");
+    "/" + rootKey(path, windows).replace(/^(?:\.?\/)?(?:[a-z]:\/?)?/iu, "");
   const resolved = nameOf(raw);
-  const literal = raw && (!access || nameOf(access).startsWith(resolved));
+  const alias = access && nameOf(access);
+  const literal = raw && (!alias || alias.startsWith(resolved));
   const separator = java ? javaBoundary : memberBoundary;
   return (path: string, member = "", full = "") => {
     if (!path) return "";
@@ -585,7 +592,8 @@ function archivePaths(raw: string, access: string, java: boolean) {
     if (first < 0) return "";
     // A colon before !/ is a member boundary only after a known outer name.
     const outer = name.slice(0, first);
-    const known = resolved.endsWith(outer) || outer.endsWith(resolved);
+    const known =
+      resolved.endsWith(outer) || outer.endsWith(resolved) || outer === alias;
     const modern = name.indexOf("!/");
     return name.slice(modern > first && !known ? modern : first);
   };

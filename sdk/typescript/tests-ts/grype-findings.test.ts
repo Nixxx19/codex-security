@@ -242,6 +242,37 @@ test.each([
   },
 );
 
+test("a proven archive alias retains the legacy parent of a modern member", () => {
+  for (const [path, accessPath, outer] of [
+    ["/cache/app.war", "/dist/app.war", "/dist/app.war"],
+    ["//host/share/app.war", "", "//HOST/SHARE/app.war"],
+  ] as const) {
+    const ids = ["a.jar", "b.jar"].map((parent) => {
+      const tail = "lib/" + parent + "!/same.jar";
+      const fullPath = outer + ":" + tail;
+      const modern = jar({ path, accessPath, fullPath: outer + "!/" + tail });
+      for (const virtual of [undefined, fullPath])
+        expect(
+          jar({ path, accessPath, fullPath }, virtual).source_finding_id,
+        ).toBe(modern.source_finding_id);
+      return modern.source_finding_id;
+    });
+    expect(ids[0]).not.toBe(ids[1]);
+  }
+});
+
+test("a full checkout alias keeps its identity when accessPath is added", () => {
+  const path = "/checkout/real.war";
+  const fullPath = "/checkout/dist/app.war!/lib/parent.jar";
+  const at = (accessPath?: string) =>
+    project({ locations: [{ path, fullPath, accessPath }] }, "/checkout");
+  const row = at();
+  expect(row.evidence.locations).toEqual([
+    { path: "dist/app.war", line: null },
+  ]);
+  expect(row.source_finding_id).toBe(at("/dist/app.war").source_finding_id);
+});
+
 test("a shared virtual member extends only its own archive", () => {
   const path = "dist!/app.war";
   const fullPath = path + "!/lib/a.jar";
