@@ -140,12 +140,18 @@ function parseSource(source: unknown) {
   const imageID =
     typeof id === "string" && id.length <= "sha256:".length + 64 ? id : null;
   // Windows roots are case-insensitive. Preserve filename and member spelling.
-  const fold = (s: string) => (windows ? s.toLowerCase() : s);
-  const prefix = checkout ? fold(root.replace(/\/?$/u, "/")) : "";
+  const prefix = checkout ? root.replace(/\/?$/u, "/") : "";
+  const folded = windows ? prefix.toLowerCase().split("/").slice(0, -1) : [];
   function unroot(name: string) {
-    return prefix && fold(name.slice(0, prefix.length)) === prefix
-      ? name.slice(prefix.length)
-      : name;
+    if (name.startsWith(prefix)) return name.slice(prefix.length);
+    // Lowercasing can change the length. Slice only at original separators.
+    let start = 0;
+    for (const part of folded) {
+      const end = name.indexOf("/", start);
+      if (end < 0 || name.slice(start, end).toLowerCase() !== part) return name;
+      start = end + 1;
+    }
+    return name.slice(start);
   }
   function native(
     value: unknown,

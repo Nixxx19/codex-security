@@ -982,6 +982,9 @@ test("directory locations resolve relative to the scan root and identify the loc
   for (const [target, root] of [
     ["/checkout", "/checkout"],
     ["C:\\Checkout", "c:\\checkout"],
+    ["C:/İstanbul", "C:/İstanbul"],
+    ["C:/İstanbul", "c:/i\u0307stanbul"],
+    ["//host/share/i\u0307stanbul", "//HOST/SHARE/İstanbul"],
     ["\\\\Host\\Share\\Project", "//host/share/PROJECT"],
     ["//host/share/project", "\\\\HOST\\Share\\Project"],
   ] as const) {
